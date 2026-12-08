@@ -1,3 +1,5 @@
+require 'more_math'
+
 module Documentrix::Documents::Splitters
   # Semantic splitter that divides text based on thematic changes in meaning.
   #
@@ -8,7 +10,7 @@ module Documentrix::Documents::Splitters
   #
   # @example
   #   splitter = Documentrix::Documents::Splitters::Semantic.new(
-  #     ollama: ollama_client,
+  #     client: camel_client,
   #     model: 'mxbai-embed-large'
   #   )
   #   chunks = splitter.split(text, breakpoint: :percentile, percentile: 90)
@@ -26,15 +28,16 @@ module Documentrix::Documents::Splitters
 
     # Initializes a new Semantic splitter.
     #
-    # @param ollama [Ollama::Client] the client used for generating embeddings
+    # @param client [Camel::Client] the client used for generating embeddings
     # @param model [String] the embedding model name
     # @param model_options [#to_h] optional parameters passed to the embedding model
     # @param separator [Regexp] the regex used to identify sentence boundaries
     # @param chunk_size [Integer] the maximum character length of a resulting chunk
     # @param force [Boolean] whether to force split chunks that exceed chunk_size (defaults to false)
-    def initialize(ollama:, model:, model_options: {}, separator: DEFAULT_SEPARATOR, chunk_size: 4096, force: false)
-      @ollama, @model, @model_options, @separator, @chunk_size, @force =
-        ollama, model, model_options.to_h, separator, chunk_size, force
+    def initialize(client:, model:, model_options: {}, separator: DEFAULT_SEPARATOR, chunk_size: 4096, force: false)
+      @client, @model, @model_options, @separator, @chunk_size, @force =
+        client, model, model_options.to_h, separator, chunk_size, force
+      @adapter = Documentrix::ClientAdapter.new(client)
     end
 
     # Splits the given text into semantic chunks.
@@ -61,9 +64,8 @@ module Documentrix::Documents::Splitters
         include_separator: opts.fetch(:include_separator, true),
         chunk_size: 1,
       ).split(text)
-      embeddings = sentences.with_infobar(label: 'Split').each_slice(batch_size).inject([]) do |e, batch|
+      embeddings = sentences.each_slice(batch_size).inject([]) do |e, batch|
         e.concat sentence_embeddings(batch)
-        infobar.progress by: batch.size
         e
       end
       embeddings.size < 2 and return sentences
@@ -102,8 +104,6 @@ module Documentrix::Documents::Splitters
       end
       result.concat(force_split(current_text))
       result
-    ensure
-      infobar.finish
     end
 
     private
@@ -143,9 +143,9 @@ module Documentrix::Documents::Splitters
     # @param input [Array<String>] the batch of sentences to embed
     # @return [Array<Numo::NArray>] an array of embeddings as Numo arrays
     def sentence_embeddings(input)
-      @ollama.embed(model: @model, input:, options: @model_options).embeddings.map! {
-        Numo::NArray[*_1]
-      }
+      @adapter.fetch_embeddings(
+        model: @model, input:, options: @model_options
+      ).map { |v| Numo::NArray[*v] }
     end
   end
 end

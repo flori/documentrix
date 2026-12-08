@@ -28,7 +28,6 @@ GemHadar do
 
   required_ruby_version  '>= 3.1'
 
-  dependency 'infobar',             '~> 0.16'
   dependency 'json',                '>= 2.0', '< 4'
   dependency 'json-generic_object', '>= 0.2.0'
   dependency 'tins',                '~> 1.34'

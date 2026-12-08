@@ -1,6 +1,6 @@
 describe Documentrix::Documents do
-  let :ollama do
-    double('Ollama::Client')
+  let :client do
+    double('Camel::Client', embeddings: nil)
   end
 
   let :model do
@@ -8,7 +8,7 @@ describe Documentrix::Documents do
   end
 
   let :documents do
-    described_class.new ollama:, model:
+    described_class.new client:, model:
   end
 
   it 'can be instantiated' do
@@ -20,9 +20,9 @@ describe Documentrix::Documents do
   end
 
   it 'texts can be added to it' do
-    expect(ollama).to receive(:embed).
+    expect(client).to receive(:embeddings).
       with(model:, input: %w[ foo bar ], options: {}).
-      and_return(double(embeddings: [ [ 0.1 ], [ 0.2 ] ]))
+      and_return(double(data: [ double(embedding: [ 0.1 ]), double(embedding: [ 0.2 ]) ]))
     expect(documents.add(%w[ foo bar ])).to eq documents
     expect(documents.exist?('foo')).to eq true
     expect(documents.exist?('bar')).to eq true
@@ -30,9 +30,9 @@ describe Documentrix::Documents do
   end
 
   it 'a text can be added to it' do
-    expect(ollama).to receive(:embed).
+    expect(client).to receive(:embeddings).
       with(model:, input: %w[ foo ], options: {}).
-      and_return(double(embeddings: [ [ 0.1 ] ]))
+      and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
     expect(documents << 'foo').to eq documents
     expect(documents.exist?('foo')).to eq true
     expect(documents.exist?('bar')).to eq false
@@ -40,9 +40,9 @@ describe Documentrix::Documents do
   end
 
   it 'a text with can be added to it' do
-    expect(ollama).to receive(:embed).
+    expect(client).to receive(:embeddings).
       with(model:, input: %w[ foo ], options: {}).
-      and_return(double(embeddings: [ [ 0.1 ] ]))
+      and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
     expect_any_instance_of(Documentrix::Utils::Tags).to\
       receive(:add).with('bar.rb', source: '/foo/bar.rb')
     expect(documents.add('foo', source: '/foo/bar.rb')).to eq documents
@@ -52,13 +52,13 @@ describe Documentrix::Documents do
   end
 
   it 'can find strings' do
-    expect(ollama).to receive(:embed).
+    expect(client).to receive(:embeddings).
       with(model:, input: [ 'foo' ], options: {}).
-      and_return(double(embeddings: [ [ 0.1 ] ]))
+      and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
     expect(documents << 'foo').to eq documents
-    expect(ollama).to receive(:embed).
+    expect(client).to receive(:embeddings).
       with(model:, input: 'foo', options: {}).
-      and_return(double(embeddings: [ [ 0.1 ] ]))
+      and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
     records = documents.find('foo')
     expect(records).to eq [
       Documentrix::Documents::Record[text: 'foo', embedding: [ 0.1 ], similarity: 1.0 ]
@@ -67,18 +67,18 @@ describe Documentrix::Documents do
   end
 
   it 'can find only tagged strings' do
-    expect(ollama).to receive(:embed).
+    expect(client).to receive(:embeddings).
       with(model:, input: [ 'foo' ], options: {}).
-      and_return(double(embeddings: [ [ 0.1 ] ]))
+      and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
     expect(documents.add('foo', tags: %w[ test ])).to eq documents
-    expect(ollama).to receive(:embed).
+    expect(client).to receive(:embeddings).
       with(model:, input: 'foo', options: {}).
-      and_return(double(embeddings: [ [ 0.1 ] ]))
+      and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
     records = documents.find('foo', tags: %w[ nix ])
     expect(records).to eq []
-    expect(ollama).to receive(:embed).
+    expect(client).to receive(:embeddings).
       with(model:, input: 'foo', options: {}).
-      and_return(double(embeddings: [ [ 0.1 ] ]))
+      and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
     records = documents.find('foo', tags: %w[ test ])
     expect(records).to eq [
       Documentrix::Documents::Record[text: 'foo', embedding: [ 0.1 ], similarity: 1.0 ]
@@ -87,17 +87,17 @@ describe Documentrix::Documents do
   end
 
   it 'can find strings conditionally' do
-    expect(ollama).to receive(:embed).
+    expect(client).to receive(:embeddings).
       with(model:, input: [ 'foobar' ], options: {}).
-      and_return(double(embeddings: [ [ 0.01 ] ]))
-    expect(ollama).to receive(:embed).
+      and_return(double(data: [ double(embedding: [ 0.01 ]) ]))
+    expect(client).to receive(:embeddings).
       with(model:, input: [ 'foo' ], options: {}).
-      and_return(double(embeddings: [ [ 0.1 ] ]))
+      and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
     expect(documents << 'foobar').to eq documents
     expect(documents << 'foo').to eq documents
-    expect(ollama).to receive(:embed).at_least(:once).
+    expect(client).to receive(:embeddings).at_least(:once).
       with(model:, input: 'foo', options: {}).
-      and_return(double(embeddings: [ [ 0.1 ] ]))
+      and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
     records = documents.find_where('foo', text_count: 1)
     expect(records).to eq [
       Documentrix::Documents::Record[text: 'foo', embedding: [ 0.1 ], similarity: 1.0 ],
@@ -116,9 +116,9 @@ describe Documentrix::Documents do
 
   context 'it uses cache' do
     before do
-      allow(ollama).to receive(:embed).
+      allow(client).to receive(:embeddings).
         with(model:, input: %w[ foo ], options: {}).
-        and_return(double(embeddings: [ [ 0.1 ] ]))
+        and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
     end
 
     it 'can delete texts' do
@@ -142,9 +142,9 @@ describe Documentrix::Documents do
     end
 
     it 'can clear texts with tags' do
-      expect(ollama).to receive(:embed).
+      expect(client).to receive(:embeddings).
         with(model:, input: %w[ bar ], options: {}).
-        and_return(double(embeddings: [ [ 0.1 ] ]))
+        and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
       expect(documents.add('foo', tags: %w[ test ])).to eq documents
       expect(documents.add('bar', tags: %w[ test2 ])).to eq documents
       expect(documents.tags.to_a).to eq %w[ test test2 ]
@@ -157,8 +157,8 @@ describe Documentrix::Documents do
     end
 
     it 'can remove sources' do
-      allow(ollama).to receive(:embed).at_least(:once).
-        and_return(double(embeddings: [ [ 0.1 ] ]))
+      allow(client).to receive(:embeddings).at_least(:once).
+        and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
 
       documents.add('foo', source: 'source1')
       documents.add('bar', source: 'source1')
@@ -210,7 +210,7 @@ describe Documentrix::Documents do
     end
 
     it 'returns unique sources' do
-      allow(ollama).to receive(:embed).and_return(double(embeddings: [ [ 0.1 ] ]))
+      allow(client).to receive(:embeddings).and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
       documents.add('foo', source: 's1')
       documents.add('bar', source: 's1')
       documents.add('baz', source: 's2')
@@ -218,7 +218,7 @@ describe Documentrix::Documents do
     end
 
     it 'can iterate over records' do
-      allow(ollama).to receive(:embed).and_return(double(embeddings: [ [ 0.1 ] ]))
+      allow(client).to receive(:embeddings).and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
       documents.add('foo')
       documents.add('bar')
       records = []
@@ -228,7 +228,7 @@ describe Documentrix::Documents do
     end
 
     it 'returns an enumerator for each_record' do
-      allow(ollama).to receive(:embed).and_return(double(embeddings: [ [ 0.1 ] ]))
+      allow(client).to receive(:embeddings).and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
       documents.add('foo')
       documents.add('bar')
       expect(documents.each_record).to be_a Enumerator
@@ -236,14 +236,14 @@ describe Documentrix::Documents do
     end
 
     it 'can retrieve records filtered by tag' do
-      allow(ollama).to receive(:embed).and_return(double(embeddings: [ [ 0.1 ] ]))
+      allow(client).to receive(:embeddings).and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
       documents.add('foo', tags: %w[ test ])
       documents.add('bar', tags: %w[ other ])
       expect(documents.records(tags: 'test').map(&:text)).to eq %w[ foo ]
     end
 
     it 'can retrieve records matching any of multiple tags' do
-      allow(ollama).to receive(:embed).and_return(double(embeddings: [ [ 0.1 ] ]))
+      allow(client).to receive(:embeddings).and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
       documents.add('foo', tags: %w[ a ])
       documents.add('bar', tags: %w[ b ])
       documents.add('baz', tags: %w[ c ])
@@ -251,21 +251,21 @@ describe Documentrix::Documents do
     end
 
     it 'can retrieve records filtered by source' do
-      allow(ollama).to receive(:embed).and_return(double(embeddings: [ [ 0.1 ] ]))
+      allow(client).to receive(:embeddings).and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
       documents.add('foo', source: 's1')
       documents.add('bar', source: 's2')
       expect(documents.records(sources: 's1').map(&:text)).to eq %w[ foo ]
     end
 
     it 'can retrieve records filtered by tag and source' do
-      allow(ollama).to receive(:embed).and_return(double(embeddings: [ [ 0.1 ] ]))
+      allow(client).to receive(:embeddings).and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
       documents.add('foo', tags: %w[ test ], source: 's1')
       documents.add('bar', tags: %w[ test ], source: 's2')
       expect(documents.records(tags: 'test', sources: 's1').map(&:text)).to eq %w[ foo ]
     end
 
     it 'can retrieve records filtered by multiple sources (OR)' do
-      allow(ollama).to receive(:embed).and_return(double(embeddings: [ [ 0.1 ] ]))
+      allow(client).to receive(:embeddings).and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
       documents.add('foo', source: 's1')
       documents.add('bar', source: 's2')
       documents.add('baz', source: 's3')
@@ -273,7 +273,7 @@ describe Documentrix::Documents do
     end
 
     it 'returns empty records when no records match' do
-      allow(ollama).to receive(:embed).and_return(double(embeddings: [ [ 0.1 ] ]))
+      allow(client).to receive(:embeddings).and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
       documents.add('foo', tags: %w[ test ], source: 's1')
       expect(documents.records(sources: 's2')).to eq []
     end
@@ -284,7 +284,7 @@ describe Documentrix::Documents do
       allow(documents).to receive(:compute_file_digest).and_return('d1')
       allow(documents.cache).to receive(:compute_file_digest).and_return('d1')
 
-      allow(ollama).to receive(:embed).and_return(double(embeddings: [ [ 0.1 ] ]))
+      allow(client).to receive(:embeddings).and_return(double(data: [ double(embedding: [ 0.1 ]) ]))
     end
 
     it 'can check if a source exists' do
@@ -311,7 +311,7 @@ describe Documentrix::Documents do
     it 'does not update the source if the digest matches' do
       documents.add('foo', source: 's1')
 
-      expect(ollama).not_to receive(:embed)
+      expect(client).not_to receive(:embeddings)
       documents.source_update(['foo'], source: 's1')
       expect(documents.exist?('foo')).to be true
     end
@@ -323,7 +323,7 @@ describe Documentrix::Documents do
       allow(documents).to receive(:compute_file_digest).with('s1').and_return('d2')
       allow(documents.cache).to receive(:compute_file_digest).with('s1').and_return('d2')
 
-      expect(ollama).to receive(:embed).once
+      expect(client).to receive(:embeddings).once
       documents.source_update(['bar'], source: 's1')
 
       expect(documents.exist?('bar')).to be true
@@ -331,7 +331,7 @@ describe Documentrix::Documents do
     end
 
     it 'updates the source if it is an URL' do
-      expect(ollama).to receive(:embed).once
+      expect(client).to receive(:embeddings).once
       documents.source_update('foo', source: 'https://www.example.com/s1')
       expect(documents.exist?('foo')).to be true
     end

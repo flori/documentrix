@@ -50,7 +50,7 @@ require 'documentrix/documents/splitters/semantic'
 #
 # @example
 #   documents = Documentrix::Documents.new(
-#     ollama: ollama_client,
+#     client: camel_client,
 #     model: 'mxbai-embed-large',
 #     collection: 'my-collection'
 #   )
@@ -67,7 +67,7 @@ class Documentrix::Documents
   # The initialize method sets up the Documentrix::Documents instance by
   # configuring its components.
   #
-  # @param ollama [ Ollama::Client ] the client used for embedding
+  # @param client [ Camel::Client ] the client used for embedding
   # @param model [ String ] the name of the model to use for embeddings
   # @param model_options [ #to_h ] optional parameters for the model
   # @param collection [ Symbol ] the default collection to use (defaults to :default)
@@ -77,10 +77,11 @@ class Documentrix::Documents
   # @param redis_url [ String ] the URL of the Redis server to use (defaults to nil)
   # @param debug [ FalseClass, TrueClass ] whether to enable debugging mode (defaults to false)
   # @param database_busy_timeout [ Integer ] the SQLite busy timeout in milliseconds (defaults to 5000)
-  def initialize(ollama:, model:, model_options: nil, collection: nil, embedding_length: 1_024, cache: MemoryCache, database_filename: nil, redis_url: nil, debug: false, database_busy_timeout: 5000)
+  def initialize(client:, model:, model_options: nil, collection: nil, embedding_length: 1_024, cache: MemoryCache, database_filename: nil, redis_url: nil, debug: false, database_busy_timeout: 5000)
     collection ||= default_collection
-    @ollama, @model, @model_options, @collection, @debug =
-      ollama, model, model_options.to_h, collection.to_sym, debug
+    @client, @model, @model_options, @collection, @debug =
+      client, model, model_options.to_h, collection.to_sym, debug
+    @adapter = Documentrix::ClientAdapter.new(client)
     database_filename ||= ':memory:'
     @cache = connect_cache(cache, redis_url, embedding_length, database_filename, database_busy_timeout)
   end
@@ -92,7 +93,7 @@ class Documentrix::Documents
     :default
   end
 
-  attr_reader :ollama, :model, :collection, :cache
+  attr_reader :client, :model, :collection, :cache
 
   # The collection= method sets the new collection for this documents instance.
   #
@@ -109,7 +110,7 @@ class Documentrix::Documents
   #
   # @return [ Array ] the filtered array of text strings
   private def prepare_texts(texts)
-    texts = Array(texts).map! { |i| i.respond_to?(:read) ? i.read : i.to_s }
+    texts = Array(texts).map { |i| i.respond_to?(:read) ? i.read : i.to_s }
     texts.reject! { |i| exist?(i) }
     texts.empty? and return
     if @debug
@@ -149,22 +150,15 @@ class Documentrix::Documents
     if source
       tags.add(File.basename(source).gsub(/\?.*/, ''), source:)
     end
-    batches = texts.each_slice(batch_size || 10).
-      with_infobar(
-        label: "Add #{truncate(tags.to_s(link: false), percentage: 25)}",
-        total: texts.size
-      )
+    batches = texts.each_slice(batch_size || 10)
     batches.each do |batch|
       embeddings = fetch_embeddings(model:, options: @model_options, input: batch)
       batch.zip(embeddings) do |text, embedding|
         norm       = @cache.norm(embedding)
         self[text] = Record[text:, embedding:, norm:, source:, tags: tags.to_a, digest:]
       end
-      infobar.progress by: batch.size
     end
     self
-  ensure
-    infobar.finish
   end
   alias << add
 
@@ -499,7 +493,7 @@ class Documentrix::Documents
   #
   # @return [ Array<Array<Float>> ] an array containing the embeddings for each input string
   def fetch_embeddings(model:, input:, options: {})
-    @ollama.embed(model:, input:, options:).embeddings
+    @adapter.fetch_embeddings(model:, input:, options:)
   end
 
   # Returns the base prefix string used for cache keys.

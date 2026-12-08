@@ -1,10 +1,10 @@
 describe Documentrix::Documents::Splitters::Semantic do
-  let :ollama do
-    double('Ollama::Client')
+  let :client do
+    double('Camel::Client')
   end
 
   let :splitter do
-    described_class.new ollama:, model: 'mxbai-embed-large'
+    described_class.new client:, model: 'mxbai-embed-large'
   end
 
   let :embeddings do
@@ -16,7 +16,9 @@ describe Documentrix::Documents::Splitters::Semantic do
   end
 
   before do
-    allow(ollama).to receive(:embed).and_return(double(embeddings:))
+    allow(client).to receive(:embeddings).and_return(
+      double(data: embeddings.map { double(embedding: _1) })
+    )
   end
 
   it 'can split with breakpoint :percentile' do
@@ -28,7 +30,7 @@ describe Documentrix::Documents::Splitters::Semantic do
   end
 
   it 'can split with breakpoint :percentile, chunk_size 23' do
-    splitter = described_class.new ollama:, model: 'mxbai-embed-large', chunk_size: 23
+    splitter = described_class.new client:, model: 'mxbai-embed-large', chunk_size: 23
     text = ([ "A" * 10 ] * 6 + [ "B" * 10 ] * 3 + [ "A" * 10 ] * 3) * ". "
     result = splitter.split(text, breakpoint: :percentile, percentile: 75)
     expect(result.count).to eq 11
@@ -54,7 +56,7 @@ describe Documentrix::Documents::Splitters::Semantic do
 
   context 'with force' do
     let :splitter do
-      described_class.new ollama:, model: 'mxbai-embed-large', chunk_size: 7, force: true
+      described_class.new client:, model: 'mxbai-embed-large', chunk_size: 7, force: true
     end
 
     it 'can split with force' do

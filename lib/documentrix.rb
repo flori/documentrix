@@ -10,8 +10,8 @@ end
 
 require 'set'
 require 'json'
-require 'infobar'
 require 'tins'
 require 'documentrix/version'
 require 'documentrix/utils'
+require 'documentrix/client_adapter'
 require 'documentrix/documents'

@@ -28,7 +28,6 @@ Gem::Specification.new do |s|
   s.add_development_dependency("kramdown".freeze, ["~> 2.0".freeze])
   s.add_development_dependency("debug".freeze, [">= 0".freeze])
   s.add_development_dependency("simplecov".freeze, [">= 0".freeze])
-  s.add_runtime_dependency("infobar".freeze, ["~> 0.16".freeze])
   s.add_runtime_dependency("json".freeze, [">= 2.0".freeze, "< 4".freeze])
   s.add_runtime_dependency("json-generic_object".freeze, [">= 0.2.0".freeze])
   s.add_runtime_dependency("tins".freeze, ["~> 1.34".freeze])
