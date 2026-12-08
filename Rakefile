@@ -14,7 +14,7 @@ GemHadar do
     retrieve dense vector embeddings for text strings.
   EOT
 
-  test_dir   'spec'
+  spec_dir   'spec'
   ignore     '.*.sw[pon]', 'pkg', 'Gemfile.lock', '.AppleDouble', '.bundle',
     '.yardoc', 'doc', 'tags', 'errors.lst', 'cscope.out', 'coverage', 'tmp',
     'yard'
