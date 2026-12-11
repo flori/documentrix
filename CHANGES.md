@@ -1,5 +1,53 @@
 # Changes
 
+## 2026-12-08 v1.0.0
+
+### Breaking
+- Renamed the `ollama:` keyword argument to `client:` in
+  `Documentrix::Documents#initialize` and
+  `Documentrix::Documents::Splitters::Semantic#initialize`.
+- Removed the `infobar` runtime dependency and associated progress bar logic
+  from `Documentrix::Documents#add` and
+  `Documentrix::Documents::Splitters::Semantic#split`.
+
+### Features
+- Added `Documentrix::ClientAdapter` to normalize embedding client responses,
+  supporting both Ollama (`#embed`) and Camel/OpenAI (`#embeddings`) dialects.
+- Added `client_adapter_spec.rb` to cover client dialect detection, response
+  normalization, and error handling for unknown clients.
+
+### Fixes
+- Corrected `prepare_texts` in `Documentrix::Documents` to use `map` instead of
+  `map!`, preventing mutation of the original array when `Array()` is used for
+  identity.
+
+### Improvements
+- Updated `fetch_embeddings` and `sentence_embeddings` to use the new
+  `ClientAdapter` for consistent wire protocol handling.
+- Added `require 'more_math'` to
+  `lib/documentrix/documents/splitters/semantic.rb`.
+
+### Build & CI
+- Regenerated `documentrix.gemspec` to reflect `gem_hadar` updates, including
+  the removal of deprecated `s.test_files` and the rename of `test_dir` to
+  `spec_dir` in the `Rakefile`.
+- Bumped the `gem_hadar` development dependency to **>= 2.28.1**.
+- Updated `rubygems_version` to **4.1.1**.
+- Standardized string literals in `documentrix.gemspec` from `%q<...>` to
+  `"..."`.
+
+### Testing
+- Updated `documents_spec.rb` and `semantic_spec.rb` to use the new `client:`
+  keyword argument and mock the `.data`/`.embedding` response shape.
+- Removed `infobar` configuration from `spec_helper.rb`.
+
+### Documentation
+- Restructured `CHANGES.md` with standardized sections (`Features`,
+  `Improvements`, `Fixes`, `Build & CI`, `Testing`, `Documentation`,
+  `Breaking`) for releases **0.3.0** through **0.9.0**.
+- Added `lib/documentrix/client_adapter.rb` to the gem's file list and
+  documentation.
+
 ## 2026-11-18 v0.9.0
 
 ### Improvements
