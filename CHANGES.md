@@ -1,5 +1,19 @@
 # Changes
 
+## 2026-12-27 v1.0.1
+
+### Fixes
+- Guard `SQLite3::Database#execute` with a `Mutex` in `SQLiteCache` to prevent
+  concurrent transaction interleaving when multiple threads write through a
+  shared database handle.
+
+### Improvements
+- Added `ruby:4.1-trixie` to the CI test matrix.
+
+### Build & CI
+- Updated development dependency `gem_hadar` to **3.0.3**.
+- Bumped `rubygems_version` to **4.1.4**.
+
 ## 2026-12-08 v1.0.0
 
 ### Breaking
