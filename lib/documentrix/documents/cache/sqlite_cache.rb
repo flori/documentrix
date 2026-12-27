@@ -29,6 +29,7 @@ class Documentrix::Documents::Cache::SQLiteCache
     @embedding_length = embedding_length
     @filename         = filename
     @debug            = debug
+    @mutex            = Mutex.new
     @busy_timeout     = busy_timeout
     setup_database(filename)
   end
@@ -470,18 +471,20 @@ class Documentrix::Documents::Cache::SQLiteCache
   #
   # @return [Result] the result of the executed query
   def execute(*a)
-    if @debug
-      e = a[0].gsub(/^\s*\n/, '')
-      e = e.gsub(/\A\s+/, '')
-      n = $&.to_s.size
-      e = e.gsub(/^\s{0,#{n}}/, '')
-      e = e.chomp
-      STDERR.puts("EXPLANATION:\n%s\n%s" % [
-        e,
-        @database.execute("EXPLAIN #{e}", *a[1..-1]).pretty_inspect
-      ])
+    @mutex.synchronize do
+      if @debug
+        e = a[0].gsub(/^\s*\n/, '')
+        e = e.gsub(/\A\s+/, '')
+        n = $&.to_s.size
+        e = e.gsub(/^\s{0,#{n}}/, '')
+        e = e.chomp
+        STDERR.puts("EXPLANATION:\n%s\n%s" % [
+          e,
+          @database.execute("EXPLAIN #{e}", *a[1..-1]).pretty_inspect
+        ])
+      end
+      @database.execute(*a)
     end
-    @database.execute(*a)
   end
 
   # The quote method returns the quoted string as per
